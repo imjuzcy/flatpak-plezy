@@ -359,7 +359,7 @@ modules:
         gradle --offline --no-daemon --console=plain \
           -Pplezy.offlineRepo=/run/build/plezy/m2 \
           -Pplezy.mpv.localDir=/app/mpv-stage \
-          -Pplezy.crashReports.commit=5df7fc24aa3a593475deabce7fce8b80b0cb5e43 \
+          -Pplezy.crashReports.commit=73806b8e6992b1e766b8769f00afa92b50105768 \
           -Porg.gradle.java.installations.paths=/app/build-jbr25,/usr/lib/sdk/openjdk/jvm/openjdk-27 \
           -Porg.gradle.java.installations.auto-download=false \
           :app-desktop:createReleaseDistributable
@@ -374,8 +374,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/edde746/plezy.git
-        branch: kmp-rewrite
-        commit: 5df7fc24aa3a593475deabce7fce8b80b0cb5e43
+        branch: kmp-beta
+        commit: 73806b8e6992b1e766b8769f00afa92b50105768
       - type: patch
         paths:
           - patches/plezy-offline-flatpak.patch

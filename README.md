@@ -1,6 +1,6 @@
 # flatpak-plezy
 
-Flatpak packaging repository for [Plezy](https://github.com/edde746/plezy) (`kmp-rewrite` branch, Kotlin Multiplatform + Compose Multiplatform desktop build), built **from source** offline inside `flatpak-builder --sandbox`.
+Flatpak packaging repository for [Plezy](https://github.com/edde746/plezy) (`kmp-beta` branch (`3.0.0-beta.*`), Kotlin Multiplatform + Compose Multiplatform desktop build), built **from source** offline inside `flatpak-builder --sandbox`.
 
 Note: Copilot is used in this repository. I (the human) check and verify the code proposed by Copilot thoroughly before merging, but if you oppose Copilot being used at all, this repository might not be for you.
 

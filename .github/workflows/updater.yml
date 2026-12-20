@@ -28,7 +28,7 @@ jobs:
           args: --edit-only flatpak.yml
         continue-on-error: true
 
-      - name: Check upstream kmp-rewrite branch, commit, and create PR
+      - name: Check upstream kmp-beta branch, commit, and create PR
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -75,6 +75,9 @@ jobs:
           if not vm:
               raise SystemExit(f"Could not find MARKETING_VERSION in {xcconfig_url}")
           version = vm.group(1)
+          pm = re.search(r"^VERSION_PRERELEASE\s*=\s*(\S+)\s*$", xcconfig, re.MULTILINE)
+          if pm:
+              version = f"{version}-{pm.group(1)}"
 
           new_text = text[:m.start(4)] + latest_commit + text[m.end(4):]
           new_text, count = re.subn(
@@ -107,9 +110,9 @@ jobs:
             VERSION=$(cat .update_version)
             SHORT_SHA=$(cat .update_sha)
             FULL_SHA=$(cat .update_commit)
-            BRANCH_NAME="plezy-kmp-${SHORT_SHA}"
-            TITLE="Update Plezy (kmp-rewrite) to ${VERSION} (${SHORT_SHA})"
-            BODY="Automated update to upstream \`kmp-rewrite\` commit \`${FULL_SHA}\` (version \`${VERSION}\`). Please review the build checks."
+            BRANCH_NAME="plezy-${VERSION}-${SHORT_SHA}"
+            TITLE="Update Plezy to ${VERSION} (${SHORT_SHA})"
+            BODY="Automated update to upstream \`kmp-beta\` commit \`${FULL_SHA}\` (version \`${VERSION}\`). Please review the build checks."
 
             sudo apt-get update
             sudo apt-get install -y xmlstarlet
@@ -139,7 +142,7 @@ jobs:
           gh pr create \
             --title "$TITLE" \
             --body "$BODY" \
-            --base kmp-rewrite \
+            --base kmp-beta \
             --head "$BRANCH_NAME"
 
           gh workflow run build.yml --ref "$BRANCH_NAME"

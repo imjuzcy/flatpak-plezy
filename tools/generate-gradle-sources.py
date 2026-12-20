@@ -32,7 +32,10 @@ DEFAULT_REPOS = [
     "https://dl.google.com/dl/android/maven2/",
     "https://plugins.gradle.org/m2/",
 ]
-EDDE746_REPO = "https://edde746.github.io/maven/"
+EDDE746_REPOS = [
+    "https://maven.edde746.dev/",
+    "https://edde746.github.io/maven/",
+]
 
 
 def parse_plezy_source_from_manifest(manifest_path: Path) -> tuple[str, str]:
@@ -140,7 +143,7 @@ def resolve_artifact_entry(
     default_rel = f"{group_path}/{artifact}/{version}/{filename}"
     rel_url = module_url_map.get((group, artifact, version, filename), default_rel)
     dest_rel_dir, dest_filename = posixpath.split(rel_url)
-    repos = [EDDE746_REPO] if (group == "dev.edde746" or group.startswith("dev.edde746.")) else DEFAULT_REPOS
+    repos = EDDE746_REPOS if (group == "dev.edde746" or group.startswith("dev.edde746.")) else DEFAULT_REPOS
 
     resolved_url = None
     for base in repos:
