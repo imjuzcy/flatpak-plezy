@@ -1,30 +1,9 @@
 id: com.edde746.plezy
 runtime: org.freedesktop.Platform
-runtime-version: '25.08'
+runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
-sdk-extensions:
-  - org.freedesktop.Sdk.Extension.rust-stable
-  - org.freedesktop.Sdk.Extension.llvm21
-  - org.freedesktop.Sdk.Extension.openjdk25
 command: plezy
-add-extensions:
-  org.freedesktop.Platform.VAAPI.Intel:
-    directory: lib/intel-vaapi-driver
-    version: '25.08'
-    autodelete: false
-    no-autodownload: true
-  org.freedesktop.Platform.GL:
-    directory: lib/GL
-    version: '25.08'
-    versions: 25.08;1.4
-    subdirectories: true
-    no-autodownload: true
-    autodelete: false
-    add-ld-path: lib
-    merge-dirs: vulkan/icd.d;glvnd/egl_vendor.d;egl/egl_external_platform.d;OpenCL/vendors;lib/dri;lib/d3d;vulkan/explicit_layer.d;vulkan/implicit_layer.d
-    download-if: active-gl-driver
-    enable-if: active-gl-driver
-# Matches upstream's linux/packaging/flatpak/com.edde746.plezy.json.
+# Matches upstream's desktop/app/packaging/linux/com.edde746.plezy.json.
 finish-args:
   - --share=network
   - --share=ipc
@@ -32,13 +11,7 @@ finish-args:
   - --socket=fallback-x11
   - --socket=pulseaudio
   - --device=all
-  # MPRIS media controls (os_media_controls)
-  - --own-name=org.mpris.MediaPlayer2.com_edde746_plezy
-  # Connectivity checks (connectivity_plus via NetworkManager)
-  - --system-talk-name=org.freedesktop.NetworkManager
-  # MPRIS cover art, written to $XDG_RUNTIME_DIR for the desktop shell to read
-  - --filesystem=xdg-run/os_media_controls_artwork:create
-  # Discord Rich Presence: native Discord sockets...
+  - --filesystem=xdg-videos/Plezy:create
   - --filesystem=xdg-run/discord-ipc-0
   - --filesystem=xdg-run/discord-ipc-1
   - --filesystem=xdg-run/discord-ipc-2
@@ -49,296 +22,52 @@ finish-args:
   - --filesystem=xdg-run/discord-ipc-7
   - --filesystem=xdg-run/discord-ipc-8
   - --filesystem=xdg-run/discord-ipc-9
-  # ...and Flatpak Discord's sockets, linked into place by /app/bin/plezy
-  - --filesystem=xdg-run/app/com.discordapp.Discord:ro
-  - --env=GTK_USE_PORTAL=1
-cleanup:
-  - /bin/cargo-c
-  - /bin/cargo-cinstall
-  - /include
-  - /lib/pkgconfig
-  - /share/aclocal
-  - /share/doc
-  - /share/gtk-doc
-  - /share/info
-  - /share/man
-  - /share/pkgconfig
-  - '*.a'
-  - '*.la'
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:create
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.freedesktop.ScreenSaver
+build-options:
+  strip: false
+  no-debuginfo: true
 modules:
-  - name: mpv
-    buildsystem: meson
-    config-opts:
-      - -Dlibmpv=true
-      - -Dcplayer=false
-      - -Dbuild-date=false
-      - -Dmanpage-build=disabled
-      - -Dvaapi=enabled
-      - -Ddrm=enabled
-      - -Degl=enabled
-      - -Degl-drm=enabled
-      - -Dcuda-hwaccel=enabled
-      - -Dpulse=enabled
-      - -Dalsa=disabled
-      - -Duchardet=enabled
-      - --libdir=lib
-    sources:
-      - type: git
-        url: https://github.com/mpv-player/mpv.git
-        tag: v0.41.0
-        commit: 41f6a645068483470267271e1d09966ca3b9f413
-        x-checker-data:
-          type: git
-          tag-pattern: ^v([\d.]+)$
-    modules:
-      - name: hwdata
-        buildsystem: simple
-        build-commands:
-          - ./configure --prefix=/app --libdir=/app/lib --datadir=/app/share
-          - make install
-        sources:
-          - type: git
-            url: https://github.com/vcrhonek/hwdata.git
-            tag: v0.412
-            commit: 816a9490ffcdad1929e0e53f79c500e1aeadd492
-            x-checker-data:
-              type: git
-              tag-pattern: ^v([\d.]+)$
-      - name: libdisplay-info
-        buildsystem: meson
-        config-opts:
-          - --libdir=lib
-        sources:
-          - type: git
-            url: https://gitlab.freedesktop.org/emersion/libdisplay-info.git
-            tag: 0.4.0
-            commit: c67a3e9bedb05ab61c7443704a1a107e76254595
-            x-checker-data:
-              type: git
-              tag-pattern: ^([\d.]+)$
-      - name: cargo-c
-        sources:
-          - type: archive
-            url: https://github.com/lu-zero/cargo-c/releases/download/v0.10.20/cargo-c-x86_64-unknown-linux-musl.tar.gz
-            sha256: 4f886fda551b9105efe6e0abae0f9f0d76da2b7faccf8db2b15f3b680841b3e4
-            strip-components: 0
-        buildsystem: simple
-        build-commands:
-          - install -Dm755 cargo-cinstall /app/bin/cargo-cinstall
-          - ln -sf /app/bin/cargo-cinstall /app/bin/cargo-c
-      - name: libdovi
-        buildsystem: simple
-        build-options:
-          append-path: /usr/lib/sdk/rust-stable/bin
-          env:
-            CARGO_HOME: /run/build/libdovi/cargo
-        sources:
-          - type: git
-            url: https://github.com/quietvoid/dovi_tool.git
-            tag: libdovi-3.4.0
-            commit: d1abe0e27ff2c7ab3339614d06db9f8a058af6b2
-            x-checker-data:
-              type: git
-              tag-pattern: ^libdovi-([\d.]+)$
-          - cargo-sources/libdovi/libdovi.cargo-sources.json
-        build-commands:
-          - cd dolby_vision && cargo cinstall --release --features capi --prefix=/app
-            --libdir=/app/lib --frozen
-      - name: ffnvcodec
-        buildsystem: simple
-        build-commands:
-          - make install PREFIX=/app
-        sources:
-          - type: git
-            url: https://github.com/FFmpeg/nv-codec-headers.git
-            tag: n13.1.15.0
-            commit: 0a6fba9a2820628b8103464f4c8753ee05838baa
-            x-checker-data:
-              type: git
-              tag-pattern: ^n([\d.]+)$
-      - name: ffmpeg
-        cleanup:
-          - /share/ffmpeg/examples
-        config-opts:
-          - --enable-shared
-          - --disable-static
-          - --enable-gnutls
-          - --disable-doc
-          - --disable-programs
-          - --disable-encoders
-          - --disable-muxers
-          - --enable-encoder=png
-          - --enable-vaapi
-          - --enable-vdpau
-          - --enable-libdrm
-          - --enable-ffnvcodec
-          - --enable-nvdec
-        sources:
-          - type: git
-            url: https://git.ffmpeg.org/ffmpeg.git
-            tag: n9.0.2
-            commit: 946fcce07b6dcd0331c8cc609192aeff5e1924f8
-            x-checker-data:
-              type: git
-              tag-pattern: ^n([\d.]+)$
-      - name: fribidi
-        buildsystem: meson
-        config-opts:
-          - -Ddocs=false
-        sources:
-          - type: git
-            url: https://github.com/fribidi/fribidi.git
-            tag: v1.0.17
-            commit: b93119f5fdc7ea47672cc304c1455ffa6dfe7536
-            x-checker-data:
-              type: git
-              tag-pattern: ^v([\d.]+)$
-      - name: libass
-        config-opts:
-          - --disable-static
-        sources:
-          - type: git
-            url: https://github.com/libass/libass.git
-            tag: 0.17.5
-            commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
-            x-checker-data:
-              type: git
-              tag-pattern: ^([\d.]+)$
-      - name: uchardet
-        buildsystem: cmake-ninja
-        config-opts:
-          - -DCMAKE_BUILD_TYPE=Release
-          - -DBUILD_STATIC=0
-          - -DCMAKE_INSTALL_LIBDIR=lib
-          - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-        cleanup:
-          - /share/man
-        sources:
-          - type: git
-            url: https://gitlab.freedesktop.org/uchardet/uchardet.git
-            tag: v0.0.8
-            commit: ae6302a016088ad07177f86d417b20010053632b
-            x-checker-data:
-              type: git
-              tag-pattern: ^v([\d.]+)$
-      - name: libplacebo
-        buildsystem: meson
-        config-opts:
-          - -Dvulkan=enabled
-          - -Dshaderc=enabled
-          - -Dlibdovi=enabled
-          - -Ddemos=false
-          - -Dc_args=-fvisibility=hidden
-          - --libdir=lib
-        sources:
-          - type: git
-            url: https://code.videolan.org/videolan/libplacebo.git
-            tag: v7.387.0
-            commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
-            x-checker-data:
-              type: git
-              tag-pattern: ^v([\d.]+)$
-  - name: libevdev
-    buildsystem: meson
-    config-opts:
-      - --libdir=lib
-      - -Dtests=disabled
-    sources:
-      - type: git
-        url: https://gitlab.freedesktop.org/libevdev/libevdev.git
-        tag: libevdev-1.14.0
-        commit: d9af2e4580297e9c14715fef06621dd39d9d8a3a
-        x-checker-data:
-          type: git
-          tag-pattern: ^libevdev-([\d.]+)$
-  - name: plezy
+  - name: noto-sans
     buildsystem: simple
-    build-options:
-      append-path: /var/lib/flutter/bin:/usr/lib/sdk/llvm21/bin:/usr/lib/sdk/openjdk25/jvm/openjdk-25/bin
-      prepend-ld-library-path: /usr/lib/sdk/llvm21/lib:/usr/lib/sdk/openjdk25/jvm/openjdk-25/lib/server:/usr/lib/sdk/openjdk25/jvm/openjdk-25/lib
-      env:
-        PUB_CACHE: /run/build/plezy/.pub-cache
-        CXX: clang++
-        CC: clang
-        JAVA_HOME: /usr/lib/sdk/openjdk25/jvm/openjdk-25
-        JDK_HOME: /usr/lib/sdk/openjdk25/jvm/openjdk-25
-        CMAKE_INCLUDE_PATH: /usr/lib/sdk/openjdk25/jvm/openjdk-25/include:/usr/lib/sdk/openjdk25/jvm/openjdk-25/include/linux
-        CMAKE_LIBRARY_PATH: /usr/lib/sdk/openjdk25/jvm/openjdk-25/lib/server:/usr/lib/sdk/openjdk25/jvm/openjdk-25/lib
     build-commands:
-      - sed -i '1s|^|set(FETCHCONTENT_FULLY_DISCONNECTED ON)\nset(FETCHCONTENT_SOURCE_DIR_SIMDUTF
-        "${CMAKE_CURRENT_SOURCE_DIR}/simdutf_local")\n|' linux/CMakeLists.txt
-      # The sqlite3 Dart package (3.x) uses a native-assets build hook that downloads
-      # a prebuilt library by default. Compile it from the bundled amalgamation instead.
-      - |
-        cat >> pubspec.yaml << 'EOF'
-
-        hooks:
-          user_defines:
-            sqlite3:
-              source: source
-              path: linux/sqlite3_local/sqlite3.c
-        EOF
-      - flutter build linux --release --no-pub --verbose --dart-define=ENABLE_UPDATE_CHECK=false
-        --dart-define=ENABLE_SENTRY=false
-      - mkdir -p /app/lib/intel-vaapi-driver
-      - mkdir -p /app/lib/GL
-      - mkdir -p /app/bin
-      - mkdir -p /app/opt && cp -r build/linux/x64/release/bundle /app/opt/plezy
-      - |
-        cat > /app/bin/plezy << 'EOF'
-        #!/bin/bash
-        # dart_discord_presence looks in $XDG_RUNTIME_DIR, while Flatpak Discord
-        # publishes its sockets under its app directory. Never replace a native socket.
-        for index in 0 1 2 3 4 5 6 7 8 9; do
-            socket="discord-ipc-$index"
-            discord_socket="$XDG_RUNTIME_DIR/app/com.discordapp.Discord/$socket"
-            if [ ! -e "$XDG_RUNTIME_DIR/$socket" ] && [ -S "$discord_socket" ]; then
-                ln -sf "$discord_socket" "$XDG_RUNTIME_DIR/$socket"
-            fi
-        done
-        cd /app/opt/plezy
-        exec ./plezy "$@"
-        EOF
-      - chmod +x /app/bin/plezy
-      - install -Dm644 com.edde746.plezy.desktop /app/share/applications/com.edde746.plezy.desktop
-      - install -Dm644 com.edde746.plezy.metainfo.xml /app/share/metainfo/com.edde746.plezy.metainfo.xml
-      - install -Dm644 com.edde746.plezy.svg /app/share/icons/hicolor/scalable/apps/com.edde746.plezy.svg
+      - install -Dm644 -t /app/share/fonts/noto-sans
+        NotoSans/hinted/ttf/NotoSans-Regular.ttf
+        NotoSans/hinted/ttf/NotoSans-Medium.ttf
+        NotoSans/hinted/ttf/NotoSans-SemiBold.ttf
+        NotoSans/hinted/ttf/NotoSans-Bold.ttf
     sources:
-      - type: git
-        url: https://github.com/edde746/plezy.git
-        tag: 2.25.0
-        commit: c30493435ca98e7f521b89ecd8d096484d237c57
-        x-checker-data:
-          type: git
-          tag-pattern: ^([\d]+\.[\d]+\.[\d]+)$
       - type: archive
-        url: https://github.com/simdutf/simdutf/releases/download/v9.3.2/singleheader.zip
-        sha256: 37a5df90b6e1a1e793d8aa7a2df9cee90c5d585dbbbb5d31afc1e56203c059fb
-        dest: linux/simdutf_local
+        url: https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip
+        sha256: 0c34df072a3fa7efbb7cbf34950e1f971a4447cffe365d3a359e2d4089b958f5
+        strip-components: 0
         x-checker-data:
           type: json
-          url: https://api.github.com/repos/simdutf/simdutf/releases/latest
-          version-query: .tag_name | sub("^v"; "")
-          url-query: .assets[] | select(.name=="singleheader.zip") | .browser_download_url
-      - type: archive
-        url: https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz
-        sha256: 926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e
-        dest: linux/sqlite3_local
-        x-checker-data:
-          type: html
-          url: https://sqlite.org/download.html
-          version-pattern: (20\d{2}/sqlite-autoconf-\d+)\.tar\.gz
-          url-template: https://sqlite.org/$version.tar.gz
+          url: https://api.github.com/repos/notofonts/latin-greek-cyrillic/releases
+          version-query: '[.[] | select(.tag_name | startswith("NotoSans-v"))][0].tag_name | sub("^NotoSans-v"; "")'
+          url-query: '[.[] | select(.tag_name | startswith("NotoSans-v"))][0].assets[] | select(.name | test("^NotoSans-v.*\\.zip$")) | .browser_download_url'
+  - name: plezy
+    buildsystem: simple
+    build-commands:
+      - cp -a Plezy /app/plezy
+      - install -Dm644 -t /app/lib ubuntu-libs/*
+      - mkdir -p /app/share/licenses/com.edde746.plezy && cp -a Plezy/lib/app/resources/licenses/. /app/share/licenses/com.edde746.plezy/
+      - mkdir -p /app/share/licenses/com.edde746.plezy/mpv-build && cp -a Plezy/lib/app/resources/mpv/licenses/. /app/share/licenses/com.edde746.plezy/mpv-build/
+      - mkdir -p /app/bin && ln -s ../plezy/bin/Plezy /app/bin/plezy
+      - install -Dm644 com.edde746.plezy.desktop /app/share/applications/com.edde746.plezy.desktop
+      - install -Dm644 com.edde746.plezy.metainfo.xml /app/share/metainfo/com.edde746.plezy.metainfo.xml
+      - mkdir -p /app/share/icons && cp -a hicolor /app/share/icons/
+    sources:
+      - type: dir
+        path: generated/Plezy
+        dest: Plezy
+      - type: dir
+        path: generated/ubuntu-libs
+        dest: ubuntu-libs
+      - type: dir
+        path: generated/hicolor
+        dest: hicolor
       - type: dir
         path: ./extra/
-      - type: patch
-        paths:
-          - patches/plezy-Wno-error.patch
-      - type: git
-        url: https://github.com/flutter/flutter.git
-        tag: 3.47.8
-        dest: flutter
-        x-checker-data:
-          type: git
-          tag-pattern: ^([\d]+\.[\d]+\.[\d]+)$
-        commit: 737ba8f885dc774b53b442759999a312c9461e4e

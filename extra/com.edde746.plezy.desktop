@@ -1,10 +1,11 @@
 [Desktop Entry]
+Type=Application
 Name=Plezy
-Comment=Modern cross-platform Plex client
-Exec=plezy
+Comment=Watch and listen to your Plex, Jellyfin, and Emby libraries
+Exec=plezy %u
 Icon=com.edde746.plezy
 Terminal=false
-Type=Application
-Categories=AudioVideo;Video;Player;TV;
-Keywords=Plex;Media;Streaming;Player;
-StartupNotify=true
+Categories=AudioVideo;Video;Player;
+MimeType=x-scheme-handler/plezy;
+Keywords=plex;jellyfin;emby;media;streaming;video;
+StartupWMClass=com.edde746.plezy

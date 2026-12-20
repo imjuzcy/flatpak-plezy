@@ -5,11 +5,12 @@ on:
     branches:
       - main
       - dev
+      - kmp-rewrite
     tags: [ '*' ]
-    paths-ignore:
-      - '.github/**'
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
+      - kmp-rewrite
   workflow_dispatch:
 
 permissions:
@@ -18,7 +19,7 @@ permissions:
 jobs:
   build:
     name: Build Flatpak
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -27,46 +28,26 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder pipx yq openjdk-25-jdk
-          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder unzip binutils zstd dbus
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
 
-      - name: Set up Poetry
-        run: pipx install poetry
-
-      - name: Clone external repositories
-        run: |
-          git clone https://github.com/flatpak/flatpak-builder-tools.git /tmp/flatpak-builder-tools
-          git clone --branch $(cat flatpak.yml | yq -r '.modules.[] | select(.name=="mpv").modules.[] | select(.name=="libdovi").sources.[0].tag') https://github.com/quietvoid/dovi_tool.git /tmp/dovi_tool
-          git clone https://github.com/TheAppgineer/flatpak-flutter.git /tmp/flatpak-flutter
-
-      - name: Generate cargo sources for libdovi
-        run: |
-          mkdir -p cargo-sources/libdovi
-          cd /tmp/flatpak-builder-tools/cargo
-          poetry install
-          poetry run python3 flatpak-cargo-generator.py \
-            /tmp/dovi_tool/dolby_vision/Cargo.lock \
-            -o $GITHUB_WORKSPACE/cargo-sources/libdovi/libdovi.cargo-sources.json
-
-      - name: Prepare Flutter build with flatpak-flutter
-        run: |
-          cd /tmp/flatpak-flutter
-          poetry install
-          VENV_PATH=$(poetry env info --path)
-          cd $GITHUB_WORKSPACE
-          $VENV_PATH/bin/python3 /tmp/flatpak-flutter/flatpak-flutter.py flatpak.yml
+      - name: Build and stage KMP app image
+        run: python3 tools/prepare-kmp.py --arch x64
 
       - name: Build Flatpak
         run: >
           flatpak-builder --arch=x86_64 --force-clean --sandbox --user
-          --install-deps-from=flathub --repo=./repo --install
-          build com.edde746.plezy.yml
+          --disable-rofiles-fuse --install-deps-from=flathub --repo=./repo --install
+          build flatpak.yml
+
+      - name: Verify installed Flatpak
+        run: dbus-run-session -- python3 generated/src/desktop/app/packaging/linux/check-flatpak.py --arch x64
 
       - name: Build Flatpak bundle
         run: |
           mkdir -p release
-          flatpak build-bundle -vv --arch=x86_64 ./repo ./release/com.edde746.plezy.flatpak com.edde746.plezy
+          flatpak build-bundle -vv --arch=x86_64 --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo ./repo ./release/com.edde746.plezy.flatpak com.edde746.plezy
 
       - name: Upload Flatpak bundle as artifact
         uses: actions/upload-artifact@v4
@@ -77,8 +58,8 @@ jobs:
   deploy:
     name: Deploy and Sign Flatpak
     needs: build
-    # Restrict deployment to merges/pushes to main, tag creation, or manual triggers
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    # Restrict deployment to pushes to main, tag creation, or manual triggers
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
 
     steps:
