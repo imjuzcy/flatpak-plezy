@@ -130,6 +130,7 @@ modules:
     buildsystem: simple
     build-commands:
       - sed -i 's|-fPIC -shared -o $@|-fPIC -shared -Wl,-soname,libmujs.so -o $@|' Makefile
+      - make -j1 one.c astnames.h opnames.h utfdata.h
       - make -j"$FLATPAK_BUILDER_N_JOBS" prefix=/app VERSION=1.3.7 HAVE_READLINE=no install-shared
     sources:
       - type: git
@@ -139,6 +140,12 @@ modules:
         x-checker-data:
           type: git
           tag-pattern: ^([\d.]+)$
+      - type: file
+        url: https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt
+        sha256: ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f
+      - type: file
+        url: https://www.unicode.org/Public/16.0.0/ucd/SpecialCasing.txt
+        sha256: 8d5de354eef79f2395a54c9c7dcebbaf3d30fc962d0f85611ea97aa973a0c451
 
   - name: libmpv
     buildsystem: simple
