@@ -25,6 +25,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
       - name: Install system dependencies
         run: |
           sudo apt-get update
@@ -42,7 +47,7 @@ jobs:
       - name: Build Flatpak
         run: >
           flatpak-builder --arch=x86_64 --force-clean --sandbox --user
-          --disable-rofiles-fuse --install-deps-from=flathub --repo=./repo --install
+          --disable-rofiles-fuse --delete-build-dirs --install-deps-from=flathub --repo=./repo --install
           build flatpak.yml
 
       - name: Verify installed Flatpak
