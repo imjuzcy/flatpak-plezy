@@ -29,6 +29,8 @@ finish-args:
   - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:create
   - --talk-name=org.freedesktop.secrets
   - --talk-name=org.freedesktop.ScreenSaver
+build-options:
+  no-debuginfo: true
 cleanup:
   - /build-jbr25
   - /mpv-stage

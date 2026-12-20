@@ -24,8 +24,8 @@ Note: Copilot is used in this repository. I (the human) check and verify the cod
 Prerequisites (Ubuntu 24.04):
 
 ```bash
-sudo apt-get install -y --no-install-recommends \
-  git python3 flatpak flatpak-builder unzip dbus ca-certificates desktop-file-utils appstream
+sudo apt-get install -y \
+  git python3 flatpak flatpak-builder elfutils patch unzip dbus ca-certificates desktop-file-utils appstream
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install --user --noninteractive -y flathub \
   org.freedesktop.Platform//26.08 \
