@@ -1,14 +1,22 @@
 # flatpak-plezy
 
-Flatpak packaging repository for [Plezy](https://github.com/edde746/plezy) (`kmp-rewrite` branch, Kotlin Multiplatform + Compose Multiplatform desktop build).
+Flatpak packaging repository for [Plezy](https://github.com/edde746/plezy) (`kmp-rewrite` branch, Kotlin Multiplatform + Compose Multiplatform desktop build), built **from source** offline inside `flatpak-builder --sandbox`.
 
 Note: Copilot is used in this repository. I (the human) check and verify the code proposed by Copilot thoroughly before merging, but if you oppose Copilot being used at all, this repository might not be for you.
 
+## What is built from source
+
+- **OpenJDK 27 & Gradle** via Flathub's `org.freedesktop.Sdk.Extension.openjdk//26.08` and boot JDK 25 via `org.freedesktop.Sdk.Extension.openjdk25//26.08`.
+- **JetBrains Runtime 25** (`jbr-release-25.0.5.1b635.117`) compiled from source for Linux Wayland support and slimmed into the app image by `jlink` (the build JDK is removed in `cleanup`).
+- **`libmpv` stack** (`hwdata`, `libdisplay-info`, `lua5.2`, `mujs`, `nv-codec-headers`, patched `ffmpeg`, patched `libplacebo`, patched `libass`, and patched `mpv` matching `edde746/mpv-build`'s Linux series, reusing `dav1d`, `shaderc`, `wayland`, and `libbz2` from `org.freedesktop.Platform//26.08`). No Ubuntu `.deb` compatibility libraries or prebuilt `libmpv` binaries are used.
+- **Plezy desktop app** compiled offline with `gradle --offline :app-desktop:createReleaseDistributable` using `generated/gradle-sources.json` and `patches/plezy-offline-flatpak.patch`.
+
 ## Contents
 
-- `upstream.json`: Pinned upstream `edde746/plezy` commit, JDK toolchains (Temurin 27 and JetBrains Runtime 25), and Ubuntu 24.04 `.deb` compatibility libraries required by `libmpv`.
-- `tools/prepare-kmp.py`: Downloads and verifies the pinned source and toolchains, builds `:app-desktop:createReleaseDistributable`, validates the image and licence notices using upstream's `linux_image.py`, and stages artifacts into `generated/`.
-- `flatpak.yml`: Flatpak manifest matching upstream's `desktop/app/packaging/linux/com.edde746.plezy.json` (uses `org.freedesktop.Platform//26.08` and bundles static hinted Noto Sans TTFs).
+- `flatpak.yml`: Flatpak manifest building Noto Sans, native dependencies, `libmpv`, JetBrains Runtime 25, and Plezy from source.
+- `patches/`: Patches for JetBrains Runtime 25 compatibility and Plezy's offline local-repo / local-`libmpv` hooks.
+- `tools/generate-gradle-sources.py`: Generates the gitignored `generated/gradle-sources.json` offline Maven source list (supports `--verify-offline`).
+- `tools/check-flatpak.py`: Verifies ELF dependencies, licence notices, and sandbox permissions inside the installed Flatpak runtime.
 - `extra/`: Desktop file and AppStream metadata.
 
 ## Local build
@@ -17,17 +25,21 @@ Prerequisites (Ubuntu 24.04):
 
 ```bash
 sudo apt-get install -y --no-install-recommends \
-  git python3 flatpak flatpak-builder unzip binutils zstd dbus ca-certificates desktop-file-utils appstream
+  git python3 flatpak flatpak-builder unzip dbus ca-certificates desktop-file-utils appstream
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak install --user --noninteractive -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+flatpak install --user --noninteractive -y flathub \
+  org.freedesktop.Platform//26.08 \
+  org.freedesktop.Sdk//26.08 \
+  org.freedesktop.Sdk.Extension.openjdk//26.08 \
+  org.freedesktop.Sdk.Extension.openjdk25//26.08
 ```
 
-Stage the KMP app image, build the Flatpak, verify it inside the runtime, and export a bundle:
+Generate offline Gradle sources, build the Flatpak, verify it inside the runtime, and export a bundle:
 
 ```bash
-python3 tools/prepare-kmp.py --arch x64
+python3 tools/generate-gradle-sources.py
 flatpak-builder --arch=x86_64 --force-clean --sandbox --user --disable-rofiles-fuse --repo=./repo --install build flatpak.yml
-dbus-run-session -- python3 generated/src/desktop/app/packaging/linux/check-flatpak.py --arch x64
+dbus-run-session -- python3 tools/check-flatpak.py --arch x64
 mkdir -p release
 flatpak build-bundle -vv --arch=x86_64 --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo ./repo ./release/com.edde746.plezy.flatpak com.edde746.plezy
 ```

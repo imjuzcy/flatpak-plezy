@@ -17,6 +17,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Generate stub manifest
+        run: |
+          mkdir -p generated
+          echo '[]' > generated/gradle-sources.json
+
       - name: Run flatpak-external-data-checker (Edit Only)
         uses: docker://ghcr.io/flathub/flatpak-external-data-checker:latest
         with:
@@ -32,14 +37,23 @@ jobs:
           import re
           import subprocess
           import urllib.request
-          from datetime import date
           from pathlib import Path
 
-          cfg_path = Path("upstream.json")
-          cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-          url = cfg["plezy"]["url"]
-          branch = cfg["plezy"]["branch"]
-          current_commit = cfg["plezy"]["commit"]
+          manifest_path = Path("flatpak.yml")
+          text = manifest_path.read_text(encoding="utf-8")
+
+          m = re.search(
+              r"(- name: plezy\b.*?\n    sources:\n      - type: git\n"
+              r"        url: (\S+)\n        branch: (\S+)\n        commit: )([0-9a-f]{40})",
+              text,
+              re.DOTALL,
+          )
+          if not m:
+              raise SystemExit("Could not find plezy git source in flatpak.yml")
+
+          url = m.group(2)
+          branch = m.group(3)
+          current_commit = m.group(4)
 
           out = subprocess.check_output(
               ["git", "ls-remote", url, f"refs/heads/{branch}"],
@@ -57,14 +71,20 @@ jobs:
           xcconfig_url = f"https://raw.githubusercontent.com/edde746/plezy/{latest_commit}/version.xcconfig"
           with urllib.request.urlopen(xcconfig_url) as resp:
               xcconfig = resp.read().decode("utf-8")
-          m = re.search(r"^MARKETING_VERSION\s*=\s*(\S+)\s*$", xcconfig, re.MULTILINE)
-          if not m:
+          vm = re.search(r"^MARKETING_VERSION\s*=\s*(\S+)\s*$", xcconfig, re.MULTILINE)
+          if not vm:
               raise SystemExit(f"Could not find MARKETING_VERSION in {xcconfig_url}")
-          version = m.group(1)
+          version = vm.group(1)
 
-          cfg["plezy"]["commit"] = latest_commit
-          cfg["plezy"]["version"] = version
-          cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+          new_text = text[:m.start(4)] + latest_commit + text[m.end(4):]
+          new_text, count = re.subn(
+              r"(-Pplezy\.crashReports\.commit=)[0-9a-f]{40}",
+              rf"\g<1>{latest_commit}",
+              new_text,
+          )
+          if count != 1:
+              raise SystemExit(f"Expected 1 crashReports.commit entry in flatpak.yml, updated {count}")
+          manifest_path.write_text(new_text, encoding="utf-8")
 
           short_sha = latest_commit[:7]
           Path(".update_version").write_text(version, encoding="utf-8")
@@ -112,7 +132,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git checkout -b "$BRANCH_NAME"
-          git add upstream.json flatpak.yml extra/com.edde746.plezy.metainfo.xml
+          git add flatpak.yml extra/com.edde746.plezy.metainfo.xml
           git commit -m "$TITLE"
           git push -u origin "$BRANCH_NAME"
 

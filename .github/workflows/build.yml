@@ -28,12 +28,16 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder unzip binutils zstd dbus
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder unzip dbus
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user --noninteractive -y flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
+          flatpak install --user --noninteractive -y flathub \
+            org.freedesktop.Platform//26.08 \
+            org.freedesktop.Sdk//26.08 \
+            org.freedesktop.Sdk.Extension.openjdk//26.08 \
+            org.freedesktop.Sdk.Extension.openjdk25//26.08
 
-      - name: Build and stage KMP app image
-        run: python3 tools/prepare-kmp.py --arch x64
+      - name: Generate offline Gradle sources
+        run: python3 tools/generate-gradle-sources.py
 
       - name: Build Flatpak
         run: >
@@ -42,7 +46,7 @@ jobs:
           build flatpak.yml
 
       - name: Verify installed Flatpak
-        run: dbus-run-session -- python3 generated/src/desktop/app/packaging/linux/check-flatpak.py --arch x64
+        run: dbus-run-session -- python3 tools/check-flatpak.py --arch x64
 
       - name: Build Flatpak bundle
         run: |

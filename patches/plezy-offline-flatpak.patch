@@ -1,0 +1,146 @@
+diff --git a/desktop/app/build.gradle.kts b/desktop/app/build.gradle.kts
+index 2dae7bb..3ef5982 100644
+--- a/desktop/app/build.gradle.kts
++++ b/desktop/app/build.gradle.kts
+@@ -79,13 +79,22 @@ mpvArtifacts {
+     applePinFile.set(layout.settingsDirectory.file("apple/project.yml"))
+ }
+ val fetchNatives = "fetchMpv" + mpvVariant.split('_').joinToString("") { it.replaceFirstChar(Char::uppercase) }
+-val mpvNativesPath = files(layout.buildDirectory.dir("mpv/$mpvVariant")).builtBy(fetchNatives)
++val localMpvDir = providers.gradleProperty("plezy.mpv.localDir").orNull
++val mpvNativesPath = if (localMpvDir != null) {
++    files(file(localMpvDir))
++} else {
++    files(layout.buildDirectory.dir("mpv/$mpvVariant")).builtBy(fetchNatives)
++}
+ 
+ // The extracted artifact as an outgoing artifact, for :shared's licenseTest (the licence texts the app ships).
+ val mpvNatives = configurations.consumable("mpvNatives") {
+     attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named("plezy-mpv-natives")) }
+ }
+-artifacts.add(mpvNatives.name, layout.buildDirectory.dir("mpv/$mpvVariant")) { builtBy(fetchNatives) }
++if (localMpvDir != null) {
++    artifacts.add(mpvNatives.name, file(localMpvDir))
++} else {
++    artifacts.add(mpvNatives.name, layout.buildDirectory.dir("mpv/$mpvVariant")) { builtBy(fetchNatives) }
++}
+ 
+ dependencies {
+     implementation(project(":ui-compose"))
+diff --git a/gradle/build-logic/settings.gradle.kts b/gradle/build-logic/settings.gradle.kts
+index e70647d..fdeaea7 100644
+--- a/gradle/build-logic/settings.gradle.kts
++++ b/gradle/build-logic/settings.gradle.kts
+@@ -1,7 +1,40 @@
++pluginManagement {
++    repositories {
++        val offlineRepo = gradle.parent?.startParameter?.projectProperties?.get("plezy.offlineRepo")
++            ?: gradle.startParameter.projectProperties["plezy.offlineRepo"]
++        if (offlineRepo != null) {
++            maven {
++                url = uri(file(offlineRepo))
++                metadataSources {
++                    gradleMetadata()
++                    mavenPom()
++                    artifact()
++                }
++            }
++        } else {
++            gradlePluginPortal()
++            mavenCentral()
++        }
++    }
++}
++
+ dependencyResolutionManagement {
+     repositories {
+-        gradlePluginPortal()
+-        mavenCentral()
++        val offlineRepo = gradle.parent?.startParameter?.projectProperties?.get("plezy.offlineRepo")
++            ?: gradle.startParameter.projectProperties["plezy.offlineRepo"]
++        if (offlineRepo != null) {
++            maven {
++                url = uri(file(offlineRepo))
++                metadataSources {
++                    gradleMetadata()
++                    mavenPom()
++                    artifact()
++                }
++            }
++        } else {
++            gradlePluginPortal()
++            mavenCentral()
++        }
+     }
+     versionCatalogs {
+         create("libs") { from(files("../libs.versions.toml")) }
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 3b89649..b757334 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -1,14 +1,26 @@
+ pluginManagement {
+     includeBuild("gradle/build-logic")
+     repositories {
+-        // dev.edde746's plugins (kmp-kit, mpv-build) come only from their Maven repository, markers dev.edde746.<id>.
+-        exclusiveContent {
+-            forRepository { maven("https://edde746.github.io/maven/") }
+-            filter { includeGroupByRegex("""dev\.edde746(\..+)?""") }
++        val offlineRepo = gradle.startParameter.projectProperties["plezy.offlineRepo"]
++        if (offlineRepo != null) {
++            maven {
++                url = uri(file(offlineRepo))
++                metadataSources {
++                    gradleMetadata()
++                    mavenPom()
++                    artifact()
++                }
++            }
++        } else {
++            // dev.edde746's plugins (kmp-kit, mpv-build) come only from their Maven repository, markers dev.edde746.<id>.
++            exclusiveContent {
++                forRepository { maven("https://edde746.github.io/maven/") }
++                filter { includeGroupByRegex("""dev\.edde746(\..+)?""") }
++            }
++            google()
++            mavenCentral()
++            gradlePluginPortal()
+         }
+-        google()
+-        mavenCentral()
+-        gradlePluginPortal()
+     }
+ }
+ 
+@@ -20,13 +32,25 @@ plugins {
+ 
+ dependencyResolutionManagement {
+     repositories {
+-        // dev.edde746's libraries (kmp-kit, mpv-build) come only from their Maven repository.
+-        exclusiveContent {
+-            forRepository { maven("https://edde746.github.io/maven/") }
+-            filter { includeGroup("dev.edde746") }
++        val offlineRepo = gradle.startParameter.projectProperties["plezy.offlineRepo"]
++        if (offlineRepo != null) {
++            maven {
++                url = uri(file(offlineRepo))
++                metadataSources {
++                    gradleMetadata()
++                    mavenPom()
++                    artifact()
++                }
++            }
++        } else {
++            // dev.edde746's libraries (kmp-kit, mpv-build) come only from their Maven repository.
++            exclusiveContent {
++                forRepository { maven("https://edde746.github.io/maven/") }
++                filter { includeGroup("dev.edde746") }
++            }
++            google()
++            mavenCentral()
+         }
+-        google()
+-        mavenCentral()
+     }
+ }
+ 

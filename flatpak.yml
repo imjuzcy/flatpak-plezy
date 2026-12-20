@@ -2,6 +2,9 @@ id: com.edde746.plezy
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk
+  - org.freedesktop.Sdk.Extension.openjdk25
 command: plezy
 # Matches upstream's desktop/app/packaging/linux/com.edde746.plezy.json.
 finish-args:
@@ -26,9 +29,24 @@ finish-args:
   - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:create
   - --talk-name=org.freedesktop.secrets
   - --talk-name=org.freedesktop.ScreenSaver
-build-options:
-  strip: false
-  no-debuginfo: true
+cleanup:
+  - /build-jbr25
+  - /mpv-stage
+  - /include
+  - /lib/pkgconfig
+  - /share/aclocal
+  - /share/doc
+  - /share/gtk-doc
+  - /share/info
+  - /share/man
+  - /share/pkgconfig
+  - /bin/lua
+  - /bin/luac
+  - /bin/mujs
+  - /bin/mujs-pp
+  - /bin/di-edid-decode
+  - '*.a'
+  - '*.la'
 modules:
   - name: noto-sans
     buildsystem: simple
@@ -48,26 +66,309 @@ modules:
           url: https://api.github.com/repos/notofonts/latin-greek-cyrillic/releases
           version-query: '[.[] | select(.tag_name | startswith("NotoSans-v"))][0].tag_name | sub("^NotoSans-v"; "")'
           url-query: '[.[] | select(.tag_name | startswith("NotoSans-v"))][0].assets[] | select(.name | test("^NotoSans-v.*\\.zip$")) | .browser_download_url'
-  - name: plezy
+
+  - name: hwdata
     buildsystem: simple
     build-commands:
-      - cp -a Plezy /app/plezy
-      - install -Dm644 -t /app/lib ubuntu-libs/*
-      - mkdir -p /app/share/licenses/com.edde746.plezy && cp -a Plezy/lib/app/resources/licenses/. /app/share/licenses/com.edde746.plezy/
-      - mkdir -p /app/share/licenses/com.edde746.plezy/mpv-build && cp -a Plezy/lib/app/resources/mpv/licenses/. /app/share/licenses/com.edde746.plezy/mpv-build/
+      - ./configure --prefix=/app --libdir=/app/lib --datadir=/app/share
+      - make -j"$FLATPAK_BUILDER_N_JOBS" install
+    sources:
+      - type: git
+        url: https://github.com/vcrhonek/hwdata.git
+        tag: v0.412
+        commit: 816a9490ffcdad1929e0e53f79c500e1aeadd492
+        x-checker-data:
+          type: git
+          tag-pattern: ^v([\d.]+)$
+
+  - name: libdisplay-info
+    buildsystem: meson
+    config-opts:
+      - --libdir=lib
+    sources:
+      - type: git
+        url: https://gitlab.freedesktop.org/emersion/libdisplay-info.git
+        tag: 0.4.0
+        commit: c67a3e9bedb05ab61c7443704a1a107e76254595
+        x-checker-data:
+          type: git
+          tag-pattern: ^([\d.]+)$
+
+  - name: lua5.2
+    buildsystem: simple
+    build-commands:
+      - |
+        set -euo pipefail
+        make -C src -j"$FLATPAK_BUILDER_N_JOBS" MYCFLAGS="-fPIC -DLUA_USE_LINUX" MYLIBS="-ldl" liblua.a
+        gcc -shared -Wl,-soname,liblua5.2.so.0 -o src/liblua5.2.so.0 \
+          -Wl,--whole-archive src/liblua.a -Wl,--no-whole-archive -lm -ldl
+        install -Dm755 src/liblua5.2.so.0 /app/lib/liblua5.2.so.0
+        ln -sf liblua5.2.so.0 /app/lib/liblua5.2.so
+        install -Dm644 -t /app/include/lua5.2 \
+          src/lua.h src/luaconf.h src/lualib.h src/lauxlib.h src/lua.hpp
+        mkdir -p /app/lib/pkgconfig
+        cat > /app/lib/pkgconfig/lua5.2.pc << 'EOF'
+        prefix=/app
+        exec_prefix=${prefix}
+        libdir=${exec_prefix}/lib
+        includedir=${prefix}/include
+
+        Name: Lua 5.2
+        Description: An Extensible Extension Language
+        Version: 5.2.4
+        Libs: -L${libdir} -llua5.2 -lm -ldl
+        Cflags: -I${includedir}/lua5.2
+        EOF
+    sources:
+      - type: archive
+        url: https://www.lua.org/ftp/lua-5.2.4.tar.gz
+        sha256: b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b
+
+  - name: mujs
+    buildsystem: simple
+    build-commands:
+      - sed -i 's|-fPIC -shared -o $@|-fPIC -shared -Wl,-soname,libmujs.so -o $@|' Makefile
+      - make -j"$FLATPAK_BUILDER_N_JOBS" prefix=/app VERSION=1.3.7 HAVE_READLINE=no install-shared
+    sources:
+      - type: git
+        url: https://github.com/ccxvii/mujs.git
+        tag: 1.3.7
+        commit: 05cd646bad083ed45e9e1c9846ea671d461ced30
+        x-checker-data:
+          type: git
+          tag-pattern: ^([\d.]+)$
+
+  - name: libmpv
+    buildsystem: simple
+    build-options:
+      strip: false
+      no-debuginfo: true
+    build-commands:
+      - |
+        set -euo pipefail
+        PREFIX=/run/build/libmpv/prefix
+        mkdir -p "$PREFIX" /app/mpv-stage
+        export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/lib/$(uname -m)-linux-gnu/pkgconfig:/app/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+
+        for comp in ffmpeg libplacebo libass mpv; do
+          (cd mpv-build && python3 scripts/patches.py apply "$comp" linux "$PWD/../$comp")
+        done
+
+        make -C nv-codec-headers PREFIX="$PREFIX" install
+
+        (
+          cd ffmpeg
+          ./configure \
+            --prefix="$PREFIX" \
+            --enable-gpl \
+            --enable-version3 \
+            --enable-static \
+            --disable-shared \
+            --enable-pic \
+            --disable-programs \
+            --disable-doc \
+            --disable-encoders \
+            --enable-encoder=mjpeg,png \
+            --disable-muxers \
+            --enable-muxer=spdif \
+            --disable-devices \
+            --disable-bsfs \
+            --enable-bsf=aac_adtstoasc,av1_metadata,extract_extradata,h264_metadata,h264_mp4toannexb,hevc_metadata,hevc_mp4toannexb,vp9_metadata \
+            --disable-filters \
+            --enable-filter=acompressor,aeval,aformat,aresample,bwdif,decimate,equalizer,fieldmatch,format,loudnorm,null,scale,scale_vaapi \
+            --enable-gnutls \
+            --enable-vaapi \
+            --enable-ffnvcodec \
+            --enable-nvdec \
+            --enable-libdav1d \
+            --disable-vdpau
+          make -j"$FLATPAK_BUILDER_N_JOBS"
+          make install
+        )
+
+        (
+          cd libplacebo
+          meson setup build \
+            --prefix="$PREFIX" \
+            --default-library=static \
+            -Dvulkan=disabled \
+            -Dd3d11=disabled \
+            -Dshaderc=enabled \
+            -Ddemos=false \
+            -Dtests=false
+          ninja -C build -j"$FLATPAK_BUILDER_N_JOBS" install
+        )
+
+        (
+          cd libass
+          ./autogen.sh
+          ./configure \
+            --prefix="$PREFIX" \
+            --enable-static \
+            --disable-shared \
+            --with-pic \
+            --enable-fontconfig
+          make -j"$FLATPAK_BUILDER_N_JOBS"
+          make install
+        )
+
+        (
+          cd mpv
+          meson setup build \
+            --prefix=/app/mpv-stage \
+            --libdir=lib \
+            --buildtype=release \
+            -Dlibmpv=true \
+            -Dcplayer=false \
+            -Dbuild-date=false \
+            -Dlua=enabled \
+            -Djavascript=enabled \
+            -Dcplugins=disabled \
+            -Dmanpage-build=disabled \
+            -Djack=disabled \
+            -Dvulkan=disabled \
+            -Dd3d11=disabled \
+            -Dgl=enabled \
+            -Degl=enabled \
+            -Ddrm=enabled \
+            -Dvaapi=enabled \
+            -Dvaapi-drm=enabled \
+            -Dvaapi-wayland=enabled \
+            -Dcuda-hwaccel=enabled \
+            -Dcuda-interop=enabled \
+            -Dalsa=enabled \
+            -Dpulse=enabled \
+            -Dpipewire=enabled \
+            -Dvdpau=disabled \
+            -Dwayland=enabled \
+            -Dx11=disabled
+          ninja -C build -j"$FLATPAK_BUILDER_N_JOBS" install
+        )
+
+        python3 mpv-build/scripts/licenses.py collect /app/mpv-stage/licenses \
+          nv-codec-headers=nv-codec-headers \
+          ffmpeg=ffmpeg \
+          libplacebo=libplacebo \
+          libass=libass \
+          mpv=mpv
+    sources:
+      - type: git
+        url: https://github.com/edde746/mpv-build.git
+        commit: 731c8d2ba727e5192ff12325e9e8d8505ccc2366
+        dest: mpv-build
+      - type: git
+        url: https://github.com/FFmpeg/nv-codec-headers.git
+        tag: n13.0.19.1
+        commit: 88fee5c37318c991a8762d423530f91681e32e3a
+        dest: nv-codec-headers
+      - type: git
+        url: https://github.com/FFmpeg/FFmpeg.git
+        tag: n8.0.1
+        commit: 894da5ca7d742e4429ffb2af534fcda0103ef593
+        dest: ffmpeg
+      - type: git
+        url: https://code.videolan.org/videolan/libplacebo.git
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
+        dest: libplacebo
+      - type: git
+        url: https://github.com/libass/libass.git
+        tag: 0.17.5
+        commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
+        dest: libass
+      - type: git
+        url: https://github.com/mpv-player/mpv.git
+        commit: 37d7b139af0a00027b46b2435fa7d108014c820f
+        dest: mpv
+
+  - name: jetbrains-runtime
+    buildsystem: simple
+    build-options:
+      strip: false
+      no-debuginfo: true
+    build-commands:
+      - |
+        set -euo pipefail
+        bash configure \
+          --with-boot-jdk=/usr/lib/sdk/openjdk25/jvm/openjdk-25 \
+          --with-jvm-variants=server \
+          --with-jvm-features=shenandoahgc \
+          --with-vendor-name="JetBrains s.r.o." \
+          --with-vendor-version-string=JBR-25.0.5.1+1-635.117 \
+          --with-vendor-url=https://www.jetbrains.com/ \
+          --with-vendor-bug-url=https://youtrack.jetbrains.com/issues/JBR \
+          --with-vendor-vm-bug-url=https://youtrack.jetbrains.com/issues/JBR \
+          --with-version-pre= \
+          --with-version-opt=b635.117 \
+          --with-debug-level=release \
+          --with-native-debug-symbols=none \
+          --enable-unlimited-crypto \
+          --with-zlib=system \
+          --with-libjpeg=system \
+          --with-giflib=system \
+          --with-libpng=system \
+          --with-lcms=system \
+          --with-harfbuzz=system \
+          --with-freetype=system \
+          --with-stdc++lib=dynamic \
+          --with-wayland-protocols=/usr/share/wayland-protocols \
+          --without-speechd \
+          --with-extra-cflags="${CFLAGS:-}" \
+          --with-extra-cxxflags="${CXXFLAGS:-}" \
+          --with-extra-ldflags="${LDFLAGS:-}" \
+          --disable-javac-server \
+          --disable-warnings-as-errors
+        make JOBS="$FLATPAK_BUILDER_N_JOBS" LOG=info images
+        rm -rf /app/build-jbr25
+        cp -Lr build/linux-*-server-release/images/jdk /app/build-jbr25
+        cp -f /etc/pki/ca-trust/extracted/java/cacerts /app/build-jbr25/lib/security/cacerts
+    sources:
+      - type: git
+        url: https://github.com/JetBrains/JetBrainsRuntime.git
+        tag: jbr-release-25.0.5.1b635.117
+        commit: 26c0a0fb00502dfa05c749aa9e9c0153d42972b2
+      - type: patch
+        paths:
+          - patches/jbr-0001-Allow-ccache-to-be-handled-by-GCC-wrappers.patch
+          - patches/jbr-0002-FORBID_C_FUNCTION-needs-exception-spec-consistent-wi.patch
+
+  - name: plezy
+    buildsystem: simple
+    build-options:
+      strip: false
+      no-debuginfo: true
+      append-path: /usr/lib/sdk/openjdk/bin:/usr/lib/sdk/openjdk/gradle/bin
+      env:
+        JAVA_HOME: /usr/lib/sdk/openjdk/jvm/openjdk-27
+        GRADLE_USER_HOME: /run/build/plezy/.gradle
+        PLEZY_ANDROID: 'false'
+        PLEZY_FLAVOR: sideloaded
+    build-commands:
+      - |
+        set -euo pipefail
+        gradle --offline --no-daemon --console=plain \
+          -Pplezy.offlineRepo=/run/build/plezy/m2 \
+          -Pplezy.mpv.localDir=/app/mpv-stage \
+          -Pplezy.crashReports.commit=5df7fc24aa3a593475deabce7fce8b80b0cb5e43 \
+          -Porg.gradle.java.installations.paths=/app/build-jbr25,/usr/lib/sdk/openjdk/jvm/openjdk-27 \
+          -Porg.gradle.java.installations.auto-download=false \
+          :app-desktop:createReleaseDistributable
+      - cp -a desktop/app/build/compose/binaries/main-release/app/Plezy /app/plezy
+      - ln -sf /etc/pki/ca-trust/extracted/java/cacerts /app/plezy/lib/runtime/lib/security/cacerts
+      - mkdir -p /app/share/licenses/com.edde746.plezy && cp -a /app/plezy/lib/app/resources/licenses/. /app/share/licenses/com.edde746.plezy/
+      - mkdir -p /app/share/licenses/com.edde746.plezy/mpv-build && cp -a /app/plezy/lib/app/resources/mpv/licenses/. /app/share/licenses/com.edde746.plezy/mpv-build/
       - mkdir -p /app/bin && ln -s ../plezy/bin/Plezy /app/bin/plezy
       - install -Dm644 com.edde746.plezy.desktop /app/share/applications/com.edde746.plezy.desktop
       - install -Dm644 com.edde746.plezy.metainfo.xml /app/share/metainfo/com.edde746.plezy.metainfo.xml
-      - mkdir -p /app/share/icons && cp -a hicolor /app/share/icons/
+      - mkdir -p /app/share/icons && cp -a desktop/app/icons/hicolor /app/share/icons/
     sources:
-      - type: dir
-        path: generated/Plezy
-        dest: Plezy
-      - type: dir
-        path: generated/ubuntu-libs
-        dest: ubuntu-libs
-      - type: dir
-        path: generated/hicolor
-        dest: hicolor
+      - type: git
+        url: https://github.com/edde746/plezy.git
+        branch: kmp-rewrite
+        commit: 5df7fc24aa3a593475deabce7fce8b80b0cb5e43
+      - type: patch
+        paths:
+          - patches/plezy-offline-flatpak.patch
+      - generated/gradle-sources.json
       - type: dir
         path: ./extra/
