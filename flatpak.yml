@@ -77,8 +77,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/vcrhonek/hwdata.git
-        tag: v0.412
-        commit: 816a9490ffcdad1929e0e53f79c500e1aeadd492
+        tag: v0.414
+        commit: bd71208464bc968670687bfd0fa1b70eaa833dae
         x-checker-data:
           type: git
           tag-pattern: ^v([\d.]+)$
@@ -375,7 +375,7 @@ modules:
       - type: git
         url: https://github.com/edde746/plezy.git
         branch: kmp-beta
-        commit: 73806b8e6992b1e766b8769f00afa92b50105768
+        commit: 5d86aeba8d255dbbf98978700f697c4181466515
       - type: patch
         paths:
           - patches/plezy-offline-flatpak.patch
