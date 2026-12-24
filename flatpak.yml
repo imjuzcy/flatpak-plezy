@@ -11,7 +11,6 @@ finish-args:
   - --share=network
   - --share=ipc
   - --socket=wayland
-  - --socket=fallback-x11
   - --socket=pulseaudio
   - --device=all
   - --filesystem=xdg-videos/Plezy:create
@@ -32,7 +31,6 @@ finish-args:
 build-options:
   no-debuginfo: true
 cleanup:
-  - /build-jbr25
   - /mpv-stage
   - /include
   - /lib/pkgconfig
@@ -167,6 +165,7 @@ modules:
 
         (
           cd ffmpeg
+          deny="$(sed -n 's/^[a-z]/--disable-&/p' ../mpv-build/platforms/ffmpeg-deny.txt)"
           ./configure \
             --prefix="$PREFIX" \
             --enable-gpl \
@@ -180,17 +179,17 @@ modules:
             --enable-encoder=mjpeg,png \
             --disable-muxers \
             --enable-muxer=spdif \
-            --disable-devices \
             --disable-bsfs \
             --enable-bsf=aac_adtstoasc,av1_metadata,extract_extradata,h264_metadata,h264_mp4toannexb,hevc_metadata,hevc_mp4toannexb,vp9_metadata \
             --disable-filters \
-            --enable-filter=acompressor,aeval,aformat,aresample,bwdif,decimate,equalizer,fieldmatch,format,loudnorm,null,scale,scale_vaapi \
+            --enable-filter=acompressor,aeval,aformat,aresample,bwdif,decimate,equalizer,fieldmatch,format,fps,loudnorm,null,scale,scale_vaapi \
             --enable-gnutls \
             --enable-vaapi \
             --enable-ffnvcodec \
             --enable-nvdec \
             --enable-libdav1d \
-            --disable-vdpau
+            --disable-vdpau \
+            $deny
           make -j"$FLATPAK_BUILDER_N_JOBS"
           make install
         )
@@ -217,7 +216,8 @@ modules:
             --enable-static \
             --disable-shared \
             --with-pic \
-            --enable-fontconfig
+            --enable-fontconfig \
+            --enable-pthreads
           make -j"$FLATPAK_BUILDER_N_JOBS"
           make install
         )
@@ -251,7 +251,9 @@ modules:
             -Dpipewire=enabled \
             -Dvdpau=disabled \
             -Dwayland=enabled \
-            -Dx11=disabled
+            -Dx11=disabled \
+            -Dlibcurl=disabled \
+            -Dsubrandr=disabled
           ninja -C build -j"$FLATPAK_BUILDER_N_JOBS" install
         )
 
@@ -264,7 +266,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/edde746/mpv-build.git
-        commit: 731c8d2ba727e5192ff12325e9e8d8505ccc2366
+        commit: d64e07dcfbe159ed5a04d88ecb7663c94e622aff
         dest: mpv-build
       - type: git
         url: https://github.com/FFmpeg/nv-codec-headers.git
@@ -273,8 +275,8 @@ modules:
         dest: nv-codec-headers
       - type: git
         url: https://github.com/FFmpeg/FFmpeg.git
-        tag: n8.0.1
-        commit: 894da5ca7d742e4429ffb2af534fcda0103ef593
+        tag: n8.0.4
+        commit: 254f19d922331abe208bd4f0b7df0fb0d493fd4a
         dest: ffmpeg
       - type: git
         url: https://code.videolan.org/videolan/libplacebo.git
@@ -283,64 +285,12 @@ modules:
         dest: libplacebo
       - type: git
         url: https://github.com/libass/libass.git
-        tag: 0.17.5
-        commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
+        commit: cd8fce77b7d7886cee431d8a8b168779df518596
         dest: libass
       - type: git
         url: https://github.com/mpv-player/mpv.git
         commit: 37d7b139af0a00027b46b2435fa7d108014c820f
         dest: mpv
-
-  - name: jetbrains-runtime
-    buildsystem: simple
-    build-options:
-      strip: false
-      no-debuginfo: true
-    build-commands:
-      - |
-        set -euo pipefail
-        bash configure \
-          --with-boot-jdk=/usr/lib/sdk/openjdk25/jvm/openjdk-25 \
-          --with-jvm-variants=server \
-          --with-jvm-features=shenandoahgc \
-          --with-vendor-name="JetBrains s.r.o." \
-          --with-vendor-version-string=JBR-25.0.5.1+1-635.117 \
-          --with-vendor-url=https://www.jetbrains.com/ \
-          --with-vendor-bug-url=https://youtrack.jetbrains.com/issues/JBR \
-          --with-vendor-vm-bug-url=https://youtrack.jetbrains.com/issues/JBR \
-          --with-version-pre= \
-          --with-version-opt=b635.117 \
-          --with-debug-level=release \
-          --with-native-debug-symbols=none \
-          --enable-unlimited-crypto \
-          --with-zlib=system \
-          --with-libjpeg=system \
-          --with-giflib=system \
-          --with-libpng=system \
-          --with-lcms=system \
-          --with-harfbuzz=system \
-          --with-freetype=system \
-          --with-stdc++lib=dynamic \
-          --with-wayland-protocols=/usr/share/wayland-protocols \
-          --without-speechd \
-          --with-extra-cflags="${CFLAGS:-}" \
-          --with-extra-cxxflags="${CXXFLAGS:-}" \
-          --with-extra-ldflags="${LDFLAGS:-}" \
-          --disable-javac-server \
-          --disable-warnings-as-errors
-        make JOBS="$FLATPAK_BUILDER_N_JOBS" LOG=info images
-        rm -rf /app/build-jbr25
-        cp -Lr build/linux-*-server-release/images/jdk /app/build-jbr25
-        cp -f /etc/pki/ca-trust/extracted/java/cacerts /app/build-jbr25/lib/security/cacerts
-    sources:
-      - type: git
-        url: https://github.com/JetBrains/JetBrainsRuntime.git
-        tag: jbr-release-25.0.5.1b635.117
-        commit: 26c0a0fb00502dfa05c749aa9e9c0153d42972b2
-      - type: patch
-        paths:
-          - patches/jbr-0001-Allow-ccache-to-be-handled-by-GCC-wrappers.patch
-          - patches/jbr-0002-FORBID_C_FUNCTION-needs-exception-spec-consistent-wi.patch
 
   - name: plezy
     buildsystem: simple
@@ -359,8 +309,8 @@ modules:
         gradle --offline --no-daemon --console=plain \
           -Pplezy.offlineRepo=/run/build/plezy/m2 \
           -Pplezy.mpv.localDir=/app/mpv-stage \
-          -Pplezy.crashReports.commit=73806b8e6992b1e766b8769f00afa92b50105768 \
-          -Porg.gradle.java.installations.paths=/app/build-jbr25,/usr/lib/sdk/openjdk/jvm/openjdk-27 \
+          -Pplezy.crashReports.commit=5d86aeba8d255dbbf98978700f697c4181466515 \
+          -Porg.gradle.java.installations.paths=/usr/lib/sdk/openjdk25/jvm/openjdk-25,/usr/lib/sdk/openjdk/jvm/openjdk-27 \
           -Porg.gradle.java.installations.auto-download=false \
           :app-desktop:createReleaseDistributable
       - cp -a desktop/app/build/compose/binaries/main-release/app/Plezy /app/plezy

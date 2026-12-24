@@ -4,7 +4,7 @@
 Run after `flatpak install`, under a session bus (`dbus-run-session -- ...`).
 Inside the sandbox, verifies:
   - /app/bin/plezy and /app/plezy/bin/Plezy are executable;
-  - the bundled runtime is JetBrains Runtime;
+  - the Java runtime is bundled;
   - libmpv.so.2 is in /app/plezy/lib/app/resources/mpv;
   - every ELF object under /app/plezy and /app/lib resolves all dependencies;
   - all app and mpv-build licence texts are present and non-empty in both resources/ and /app/share/licenses;
@@ -25,8 +25,8 @@ set -euo pipefail
 for executable in /app/bin/plezy /app/plezy/bin/Plezy; do
     test -x "$executable" || { echo "Not executable: $executable" >&2; exit 1; }
 done
-grep -aq 'JetBrains s.r.o.' /app/plezy/lib/runtime/lib/modules ||
-    { echo "The bundled runtime is not JetBrains Runtime" >&2; exit 1; }
+test -f /app/plezy/lib/runtime/lib/modules ||
+    { echo "No Java runtime in the app image" >&2; exit 1; }
 test -n "$(find /app/plezy/lib/app/resources/mpv -name libmpv.so.2)" ||
     { echo "No libmpv.so.2 in the app resources" >&2; exit 1; }
 count=0

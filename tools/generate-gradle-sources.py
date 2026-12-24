@@ -59,29 +59,41 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def find_sdk_openjdk() -> tuple[str | None, str | None]:
+def find_flatpak_extension(name: str) -> Path | None:
     if not shutil.which("flatpak"):
-        return None, None
-    res = subprocess.run(
-        ["flatpak", "info", "--user", "--show-location", "org.freedesktop.Sdk.Extension.openjdk/x86_64/26.08"],
-        capture_output=True,
-        text=True,
-    )
-    if res.returncode != 0:
+        return None
+    for ref in (f"{name}/x86_64/26.08", f"{name}//26.08"):
         res = subprocess.run(
-            ["flatpak", "info", "--user", "--show-location", "org.freedesktop.Sdk.Extension.openjdk//26.08"],
+            ["flatpak", "info", "--user", "--show-location", ref],
             capture_output=True,
             text=True,
         )
-    if res.returncode != 0:
-        return None, None
-    loc = Path(res.stdout.strip()) / "files"
-    gradle = loc / "gradle" / "bin" / "gradle"
-    jdk27 = loc / "jvm" / "openjdk-27"
-    return (
-        str(gradle) if gradle.is_file() else None,
-        str(jdk27) if (jdk27 / "bin" / "java").is_file() else None,
-    )
+        if res.returncode == 0 and res.stdout.strip():
+            return Path(res.stdout.strip()) / "files"
+    return None
+
+
+def find_sdk_openjdk() -> tuple[str | None, str | None, str | None]:
+    gradle: str | None = None
+    jdk27: str | None = None
+    jdk25: str | None = None
+
+    loc27 = find_flatpak_extension("org.freedesktop.Sdk.Extension.openjdk")
+    if loc27:
+        g = loc27 / "gradle" / "bin" / "gradle"
+        j = loc27 / "jvm" / "openjdk-27"
+        if g.is_file():
+            gradle = str(g)
+        if (j / "bin" / "java").is_file():
+            jdk27 = str(j)
+
+    loc25 = find_flatpak_extension("org.freedesktop.Sdk.Extension.openjdk25")
+    if loc25:
+        j = loc25 / "jvm" / "openjdk-25"
+        if (j / "bin" / "java").is_file():
+            jdk25 = str(j)
+
+    return gradle, jdk27, jdk25
 
 
 def head_exists(url: str, timeout: int = 20) -> bool:
@@ -224,7 +236,7 @@ def main() -> None:
     parser.add_argument("--plezy-commit")
     parser.add_argument("--gradle", help="Path to gradle executable")
     parser.add_argument("--jdk27", help="Path to JDK 27 home")
-    parser.add_argument("--jbr25", help="Path to JetBrains Runtime 25 home (optional)")
+    parser.add_argument("--jdk25", "--jbr25", dest="jdk25", help="Path to JDK 25 home (optional)")
     parser.add_argument("--output", type=Path, default=REPO_ROOT / "generated" / "gradle-sources.json")
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--verify-offline", action="store_true")
@@ -237,8 +249,9 @@ def main() -> None:
         else parse_plezy_source_from_manifest(args.manifest)
     )
 
-    sdk_gradle, sdk_jdk27 = find_sdk_openjdk()
+    sdk_gradle, sdk_jdk27, sdk_jdk25 = find_sdk_openjdk()
     jdk27 = args.jdk27 or sdk_jdk27 or os.environ.get("JAVA_HOME")
+    jdk25 = args.jdk25 or sdk_jdk25
     gradle_bin = None if args.use_gradlew else (args.gradle or sdk_gradle or shutil.which("gradle"))
 
     with tempfile.TemporaryDirectory(prefix="plezy-gradle-gen-") as tmp_str:
@@ -272,11 +285,11 @@ def main() -> None:
         jdk_paths: list[str] = []
         if jdk27:
             jdk_paths.append(jdk27)
-        if args.jbr25:
-            jdk_paths.append(args.jbr25)
+        if jdk25:
+            jdk_paths.append(jdk25)
         if jdk_paths:
             cmd.append(f"-Porg.gradle.java.installations.paths={','.join(jdk_paths)}")
-        if jdk27 and args.jbr25:
+        if jdk27 and jdk25:
             cmd.append("-Porg.gradle.java.installations.auto-download=false")
         cmd.append(":app-desktop:createReleaseDistributable")
 
