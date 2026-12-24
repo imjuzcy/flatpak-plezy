@@ -6,15 +6,14 @@ Note: Copilot is used in this repository. I (the human) check and verify the cod
 
 ## What is built from source
 
-- **OpenJDK 27 & Gradle** via Flathub's `org.freedesktop.Sdk.Extension.openjdk//26.08` and boot JDK 25 via `org.freedesktop.Sdk.Extension.openjdk25//26.08`.
-- **JetBrains Runtime 25** (`jbr-release-25.0.5.1b635.117`) compiled from source for Linux Wayland support and slimmed into the app image by `jlink` (the build JDK is removed in `cleanup`).
+- **OpenJDK 27 & Gradle** via Flathub's `org.freedesktop.Sdk.Extension.openjdk//26.08` and **OpenJDK 25** via `org.freedesktop.Sdk.Extension.openjdk25//26.08` (slimmed into the app image by `jlink`).
 - **`libmpv` stack** (`hwdata`, `libdisplay-info`, `lua5.2`, `mujs`, `nv-codec-headers`, patched `ffmpeg`, patched `libplacebo`, patched `libass`, and patched `mpv` matching `edde746/mpv-build`'s Linux series, reusing `dav1d`, `shaderc`, `wayland`, and `libbz2` from `org.freedesktop.Platform//26.08`). No Ubuntu `.deb` compatibility libraries or prebuilt `libmpv` binaries are used.
 - **Plezy desktop app** compiled offline with `gradle --offline :app-desktop:createReleaseDistributable` using `generated/gradle-sources.json` and `patches/plezy-offline-flatpak.patch`.
 
 ## Contents
 
-- `flatpak.yml`: Flatpak manifest building Noto Sans, native dependencies, `libmpv`, JetBrains Runtime 25, and Plezy from source.
-- `patches/`: Patches for JetBrains Runtime 25 compatibility and Plezy's offline local-repo / local-`libmpv` hooks.
+- `flatpak.yml`: Flatpak manifest building Noto Sans, native dependencies, `libmpv`, and Plezy from source.
+- `patches/`: Patch for Plezy's offline local-repo, local-`libmpv`, and SDK JDK 25 toolchain hooks.
 - `tools/generate-gradle-sources.py`: Generates the gitignored `generated/gradle-sources.json` offline Maven source list (supports `--verify-offline`).
 - `tools/check-flatpak.py`: Verifies ELF dependencies, licence notices, and sandbox permissions inside the installed Flatpak runtime.
 - `extra/`: Desktop file and AppStream metadata.

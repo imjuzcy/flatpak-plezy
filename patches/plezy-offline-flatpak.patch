@@ -1,8 +1,8 @@
 diff --git a/desktop/app/build.gradle.kts b/desktop/app/build.gradle.kts
-index 2dae7bb..3ef5982 100644
+index 00507c14..2f6223f6 100644
 --- a/desktop/app/build.gradle.kts
 +++ b/desktop/app/build.gradle.kts
-@@ -79,13 +79,22 @@ mpvArtifacts {
+@@ -60,13 +60,22 @@ mpvArtifacts {
      applePinFile.set(layout.settingsDirectory.file("apple/project.yml"))
  }
  val fetchNatives = "fetchMpv" + mpvVariant.split('_').joinToString("") { it.replaceFirstChar(Char::uppercase) }
@@ -27,8 +27,19 @@ index 2dae7bb..3ef5982 100644
  
  dependencies {
      implementation(project(":ui-compose"))
+@@ -251,7 +260,9 @@ tasks.register("shippedModules") {
+ // JDKs setup-java installed (.github/workflows/build.yml), so a release image carries exactly the JDK 25 build there.
+ val runtimeJdk = javaToolchains.launcherFor {
+     languageVersion.set(JavaLanguageVersion.of(25))
+-    vendor.set(if (isWindowsArm64) JvmVendorSpec.MICROSOFT else JvmVendorSpec.ADOPTIUM)
++    if (!isLinux) {
++        vendor.set(if (isWindowsArm64) JvmVendorSpec.MICROSOFT else JvmVendorSpec.ADOPTIUM)
++    }
+ }
+ 
+ // The licence texts each desktop app ships: its groups of the repository's licenses/ (licenses/apps.json), each with
 diff --git a/gradle/build-logic/settings.gradle.kts b/gradle/build-logic/settings.gradle.kts
-index e70647d..fdeaea7 100644
+index e70647d7..fdeaea71 100644
 --- a/gradle/build-logic/settings.gradle.kts
 +++ b/gradle/build-logic/settings.gradle.kts
 @@ -1,7 +1,40 @@
@@ -75,7 +86,7 @@ index e70647d..fdeaea7 100644
      versionCatalogs {
          create("libs") { from(files("../libs.versions.toml")) }
 diff --git a/settings.gradle.kts b/settings.gradle.kts
-index 3b89649..b757334 100644
+index 3d6af484..acd36564 100644
 --- a/settings.gradle.kts
 +++ b/settings.gradle.kts
 @@ -1,14 +1,26 @@
@@ -84,7 +95,7 @@ index 3b89649..b757334 100644
      repositories {
 -        // dev.edde746's plugins (kmp-kit, mpv-build) come only from their Maven repository, markers dev.edde746.<id>.
 -        exclusiveContent {
--            forRepository { maven("https://edde746.github.io/maven/") }
+-            forRepository { maven("https://maven.edde746.dev/") }
 -            filter { includeGroupByRegex("""dev\.edde746(\..+)?""") }
 +        val offlineRepo = gradle.startParameter.projectProperties["plezy.offlineRepo"]
 +        if (offlineRepo != null) {
@@ -116,9 +127,9 @@ index 3b89649..b757334 100644
  
  dependencyResolutionManagement {
      repositories {
--        // dev.edde746's libraries (kmp-kit, mpv-build) come only from their Maven repository.
+-        // dev.edde746's libraries (kmp-kit, mpv-build, compose-dcomp) come only from their Maven repository.
 -        exclusiveContent {
--            forRepository { maven("https://edde746.github.io/maven/") }
+-            forRepository { maven("https://maven.edde746.dev/") }
 -            filter { includeGroup("dev.edde746") }
 +        val offlineRepo = gradle.startParameter.projectProperties["plezy.offlineRepo"]
 +        if (offlineRepo != null) {
@@ -131,7 +142,7 @@ index 3b89649..b757334 100644
 +                }
 +            }
 +        } else {
-+            // dev.edde746's libraries (kmp-kit, mpv-build) come only from their Maven repository.
++            // dev.edde746's libraries (kmp-kit, mpv-build, compose-dcomp) come only from their Maven repository.
 +            exclusiveContent {
 +                forRepository { maven("https://maven.edde746.dev/") }
 +                filter { includeGroup("dev.edde746") }
