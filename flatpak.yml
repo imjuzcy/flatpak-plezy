@@ -26,7 +26,9 @@ finish-args:
   - --filesystem=xdg-run/discord-ipc-9
   - --filesystem=xdg-run/app/com.discordapp.Discord:create
   - --filesystem=xdg-run/app/com.discordapp.DiscordCanary:create
+  - --filesystem=xdg-run/.flatpak/dev.vencord.Vesktop/xdg-run:create
   - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.freedesktop.ScreenSaver
 build-options:
   no-debuginfo: true
@@ -309,7 +311,7 @@ modules:
         gradle --offline --no-daemon --console=plain \
           -Pplezy.offlineRepo=/run/build/plezy/m2 \
           -Pplezy.mpv.localDir=/app/mpv-stage \
-          -Pplezy.crashReports.commit=5d86aeba8d255dbbf98978700f697c4181466515 \
+          -Pplezy.crashReports.commit=9d615adf9320b84ba9b9b4eff27c5142d65e6f16 \
           -Porg.gradle.java.installations.paths=/usr/lib/sdk/openjdk25/jvm/openjdk-25,/usr/lib/sdk/openjdk/jvm/openjdk-27 \
           -Porg.gradle.java.installations.auto-download=false \
           :app-desktop:createReleaseDistributable
