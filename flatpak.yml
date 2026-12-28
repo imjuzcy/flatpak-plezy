@@ -325,7 +325,7 @@ modules:
       - type: git
         url: https://github.com/edde746/plezy.git
         branch: kmp-beta
-        commit: 5d86aeba8d255dbbf98978700f697c4181466515
+        commit: 9d615adf9320b84ba9b9b4eff27c5142d65e6f16
       - type: patch
         paths:
           - patches/plezy-offline-flatpak.patch
