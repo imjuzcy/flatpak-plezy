@@ -27,7 +27,7 @@ index 00507c14..2f6223f6 100644
  
  dependencies {
      implementation(project(":ui-compose"))
-@@ -251,7 +260,9 @@ tasks.register("shippedModules") {
+@@ -260,7 +269,9 @@ tasks.register("shippedModules") {
  // JDKs setup-java installed (.github/workflows/build.yml), so a release image carries exactly the JDK 25 build there.
  val runtimeJdk = javaToolchains.launcherFor {
      languageVersion.set(JavaLanguageVersion.of(25))
@@ -123,7 +123,7 @@ index 3d6af484..acd36564 100644
      }
  }
  
-@@ -20,13 +32,25 @@ plugins {
+@@ -20,23 +32,35 @@ plugins {
  
  dependencyResolutionManagement {
      repositories {
@@ -147,9 +147,29 @@ index 3d6af484..acd36564 100644
 +                forRepository { maven("https://maven.edde746.dev/") }
 +                filter { includeGroup("dev.edde746") }
 +            }
++            // SDL's Windows builds (the desktop app's game controllers) come only from SDL's GitHub releases.
++            exclusiveContent {
++                forRepository {
++                    ivy("https://github.com/libsdl-org/SDL/releases/download") {
++                        patternLayout { artifact("release-[revision]/[module]-[revision]-[classifier].[ext]") }
++                        metadataSources { artifact() }
++                    }
++                }
++                filter { includeModule("org.libsdl", "SDL3") }
++            }
 +            google()
 +            mavenCentral()
          }
+-        // SDL's Windows builds (the desktop app's game controllers) come only from SDL's GitHub releases.
+-        exclusiveContent {
+-            forRepository {
+-                ivy("https://github.com/libsdl-org/SDL/releases/download") {
+-                    patternLayout { artifact("release-[revision]/[module]-[revision]-[classifier].[ext]") }
+-                    metadataSources { artifact() }
+-                }
+-            }
+-            filter { includeModule("org.libsdl", "SDL3") }
+-        }
 -        google()
 -        mavenCentral()
      }
