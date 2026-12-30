@@ -7,7 +7,7 @@ Note: Copilot is used in this repository. I (the human) check and verify the cod
 ## What is built from source
 
 - **OpenJDK 27 & Gradle** via Flathub's `org.freedesktop.Sdk.Extension.openjdk//26.08` and **OpenJDK 25** via `org.freedesktop.Sdk.Extension.openjdk25//26.08` (slimmed into the app image by `jlink`).
-- **`libmpv` stack** (`hwdata`, `libdisplay-info`, `lua5.2`, `mujs`, `nv-codec-headers`, patched `ffmpeg`, patched `libplacebo`, patched `libass`, and patched `mpv` matching `edde746/mpv-build`'s Linux series, reusing `dav1d`, `shaderc`, `wayland`, and `libbz2` from `org.freedesktop.Platform//26.08`). No Ubuntu `.deb` compatibility libraries or prebuilt `libmpv` binaries are used.
+- **`libmpv` stack** (`hwdata`, `libdisplay-info`, `lua5.2`, `mujs`, `nv-codec-headers`, patched `ffmpeg`, patched `libplacebo`, patched `libass`, `uchardet`, and patched `mpv` matching `edde746/mpv-build`'s Linux series, reusing `dav1d`, `libxml2`, `shaderc`, `wayland`, and `libbz2` from `org.freedesktop.Platform//26.08`). No Ubuntu `.deb` compatibility libraries or prebuilt `libmpv` binaries are used.
 - **Plezy desktop app** compiled offline with `gradle --offline :app-desktop:createReleaseDistributable` using `generated/gradle-sources.json` and `patches/plezy-offline-flatpak.patch`.
 
 ## Contents

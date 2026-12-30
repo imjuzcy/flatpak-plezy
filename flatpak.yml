@@ -190,6 +190,7 @@ modules:
             --enable-ffnvcodec \
             --enable-nvdec \
             --enable-libdav1d \
+            --enable-libxml2 \
             --disable-vdpau \
             $deny
           make -j"$FLATPAK_BUILDER_N_JOBS"
@@ -225,16 +226,32 @@ modules:
         )
 
         (
+          cd uchardet
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_BINARY=OFF
+          cmake --build build -j"$FLATPAK_BUILDER_N_JOBS"
+          cmake --install build
+        )
+
+        (
           cd mpv
           meson setup build \
             --prefix=/app/mpv-stage \
             --libdir=lib \
             --buildtype=release \
+            -Dc_link_args=-Wl,--exclude-libs,libuchardet.a \
             -Dlibmpv=true \
             -Dcplayer=false \
             -Dbuild-date=false \
             -Dlua=enabled \
             -Djavascript=enabled \
+            -Diconv=enabled \
+            -Duchardet=enabled \
             -Dcplugins=disabled \
             -Dmanpage-build=disabled \
             -Djack=disabled \
@@ -264,11 +281,12 @@ modules:
           ffmpeg=ffmpeg \
           libplacebo=libplacebo \
           libass=libass \
+          uchardet=uchardet \
           mpv=mpv
     sources:
       - type: git
         url: https://github.com/edde746/mpv-build.git
-        commit: d64e07dcfbe159ed5a04d88ecb7663c94e622aff
+        commit: 7b1f190604c3f7889ebd793becb1b697392ae34b
         dest: mpv-build
       - type: git
         url: https://github.com/FFmpeg/nv-codec-headers.git
@@ -289,6 +307,10 @@ modules:
         url: https://github.com/libass/libass.git
         commit: cd8fce77b7d7886cee431d8a8b168779df518596
         dest: libass
+      - type: git
+        url: https://gitlab.freedesktop.org/uchardet/uchardet.git
+        commit: 06029ec3340cdf6bf9a6a537dafb3f39eda0560e
+        dest: uchardet
       - type: git
         url: https://github.com/mpv-player/mpv.git
         commit: 37d7b139af0a00027b46b2435fa7d108014c820f
@@ -311,7 +333,7 @@ modules:
         gradle --offline --no-daemon --console=plain \
           -Pplezy.offlineRepo=/run/build/plezy/m2 \
           -Pplezy.mpv.localDir=/app/mpv-stage \
-          -Pplezy.crashReports.commit=9d615adf9320b84ba9b9b4eff27c5142d65e6f16 \
+          -Pplezy.crashReports.commit=7ffaf8d5ecb9448e8cf54faac58ecad237633b76 \
           -Porg.gradle.java.installations.paths=/usr/lib/sdk/openjdk25/jvm/openjdk-25,/usr/lib/sdk/openjdk/jvm/openjdk-27 \
           -Porg.gradle.java.installations.auto-download=false \
           :app-desktop:createReleaseDistributable
@@ -327,7 +349,7 @@ modules:
       - type: git
         url: https://github.com/edde746/plezy.git
         branch: kmp-beta
-        commit: 9d615adf9320b84ba9b9b4eff27c5142d65e6f16
+        commit: 7ffaf8d5ecb9448e8cf54faac58ecad237633b76
       - type: patch
         paths:
           - patches/plezy-offline-flatpak.patch
