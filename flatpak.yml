@@ -286,7 +286,7 @@ modules:
     sources:
       - type: git
         url: https://github.com/edde746/mpv-build.git
-        commit: 7b1f190604c3f7889ebd793becb1b697392ae34b
+        commit: f6d68bb262edc641f3f04c29b6fb778dd49ccb91
         dest: mpv-build
       - type: git
         url: https://github.com/FFmpeg/nv-codec-headers.git
@@ -333,7 +333,7 @@ modules:
         gradle --offline --no-daemon --console=plain \
           -Pplezy.offlineRepo=/run/build/plezy/m2 \
           -Pplezy.mpv.localDir=/app/mpv-stage \
-          -Pplezy.crashReports.commit=7ffaf8d5ecb9448e8cf54faac58ecad237633b76 \
+          -Pplezy.crashReports.commit=a935ce90c0f286584b11ca130fb7986d7810a066 \
           -Porg.gradle.java.installations.paths=/usr/lib/sdk/openjdk25/jvm/openjdk-25,/usr/lib/sdk/openjdk/jvm/openjdk-27 \
           -Porg.gradle.java.installations.auto-download=false \
           :app-desktop:createReleaseDistributable
@@ -349,7 +349,7 @@ modules:
       - type: git
         url: https://github.com/edde746/plezy.git
         branch: kmp-beta
-        commit: 7ffaf8d5ecb9448e8cf54faac58ecad237633b76
+        commit: a935ce90c0f286584b11ca130fb7986d7810a066
       - type: patch
         paths:
           - patches/plezy-offline-flatpak.patch
